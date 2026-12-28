@@ -14,13 +14,7 @@
             flex-direction: column;
             align-items: center;
         }
-
-        h2 {
-            text-align: center;
-            color: #333;
-        }
-
-        /* 質問箱全体のカードデザイン */
+        h2 { text-align: center; color: #333; }
         .question-box {
             background-color: #ffffff;
             width: 100%;
@@ -31,11 +25,9 @@
             box-sizing: border-box;
             text-align: center;
         }
-
-        /* 「現在Supabase処理中」の案内文字 */
         .status-text {
-            color: #d97706;
-            background-color: #fef3c7;
+            color: #1d4ed8;
+            background-color: #dbeafe;
             padding: 8px 12px;
             border-radius: 8px;
             font-size: 14px;
@@ -43,27 +35,18 @@
             margin-top: 0;
             margin-bottom: 16px;
         }
-
-        /* テキストボックス */
         textarea {
             width: 100%;
             height: 120px;
             padding: 12px;
             border: 1px solid #ccc;
             border-radius: 8px;
-            font-size: 16px; /* スマホでズームされないサイズ */
+            font-size: 16px;
             resize: vertical;
             box-sizing: border-box;
             margin-bottom: 12px;
             font-family: inherit;
         }
-
-        textarea:focus {
-            outline: none;
-            border-color: #3b82f6;
-        }
-
-        /* 送信ボタン */
         button {
             width: 100%;
             padding: 12px;
@@ -74,49 +57,67 @@
             font-size: 16px;
             font-weight: bold;
             cursor: pointer;
-            transition: background-color 0.2s;
         }
-
-        button:hover {
-            background-color: #2563eb;
-        }
-
-        /* ボタンを押した後のメッセージ表示用 */
-        #message {
-            margin-top: 12px;
-            font-size: 14px;
-            color: #555;
-            min-height: 20px;
-        }
+        #message { margin-top: 12px; font-size: 14px; color: #555; min-height: 20px; }
     </style>
 </head>
 <body>
     <h2>報告待ってます！！</h2>
 
     <div class="question-box">
-        <!-- ★Supabase完了後にここを「質問箱です。」に変更 -->
-        <p class="status-text" id="statusTitle">現在Supabase処理中</p>
-
+        <p class="status-text" id="statusTitle">質問箱です。</p>
         <textarea id="questionInput" placeholder="ここに質問やメッセージを入力してください..."></textarea>
-        <button id="sendBtn" onclick="sendQuestion()">送信する</button>
+        <button id="sendBtn" type="button">送信する</button>
         <p id="message"></p>
     </div>
 
-    <script>
-        function sendQuestion() {
-            const text = document.getElementById('questionInput').value.trim();
-            const messageEl = document.getElementById('message');
+    <script type="module">
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-app.js";
+        import { getFirestore, collection, addDoc, serverTimestamp } from "https://www.gstatic.com/firebasejs/11.0.0/firebase-firestore.js";
 
-            if (text === '') {
-                messageEl.textContent = '文字を入力してください！';
-                messageEl.style.color = '#ef4444';
+        const firebaseConfig = {
+            apiKey: "AIzaSyBVaGSjqLxGL_ix0czAOALtx4EjIXPD6eE",
+            authDomain: "tensaimiyuchi-745d9.firebaseapp.com",
+            projectId: "tensaimiyuchi-745d9",
+            storageBucket: "tensaimiyuchi-745d9.firebasestorage.app",
+            messagingSenderId: "112658438424",
+            appId: "1:112658438424:web:caf05d78ed3ea9faf8666d"
+        };
+
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+
+        const inputEl = document.getElementById("questionInput");
+        const btnEl = document.getElementById("sendBtn");
+        const messageEl = document.getElementById("message");
+
+        btnEl.addEventListener("click", async () => {
+            const text = inputEl.value.trim();
+            if (!text) {
+                messageEl.textContent = "文字を入力してください！";
+                messageEl.style.color = "#ef4444";
                 return;
             }
 
-            // ★ここに後からSupabaseの送信処理を追加できます
-            messageEl.textContent = '現在Supabase処理中のため、まだ送信できません。';
-            messageEl.style.color = '#d97706';
-        }
+            btnEl.disabled = true;
+            messageEl.textContent = "送信中...";
+            messageEl.style.color = "#555";
+
+            try {
+                await addDoc(collection(db, "questions"), {
+                    content: text,
+                    createdAt: serverTimestamp()
+                });
+                inputEl.value = "";
+                messageEl.textContent = "送信しました！";
+                messageEl.style.color = "#16a34a";
+            } catch (err) {
+                messageEl.textContent = "送信に失敗しました: " + err.message;
+                messageEl.style.color = "#ef4444";
+            } finally {
+                btnEl.disabled = false;
+            }
+        });
     </script>
 </body>
 </html>
