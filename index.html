@@ -47,6 +47,19 @@
             margin-bottom: 12px;
             font-family: inherit;
         }
+        .file-row {
+            text-align: left;
+            margin-bottom: 12px;
+            font-size: 14px;
+        }
+        #preview {
+            display: none;
+            max-width: 100%;
+            max-height: 220px;
+            border-radius: 8px;
+            margin: 0 auto 12px;
+            border: 1px solid #e5e7eb;
+        }
         button {
             width: 100%;
             padding: 12px;
@@ -63,10 +76,14 @@
 </head>
 <body>
     <h2>報告待ってます！！</h2>
-    <p>個人情報に関しては気を付けてください。</p>
+
     <div class="question-box">
         <p class="status-text" id="statusTitle">質問箱です。</p>
         <textarea id="questionInput" placeholder="ここに質問やメッセージを入力してください..."></textarea>
+        <div class="file-row">
+            <input id="imageInput" type="file" accept="image/*">
+        </div>
+        <img id="preview" alt="プレビュー">
         <button id="sendBtn" type="button">送信する</button>
         <p id="message"></p>
     </div>
@@ -88,13 +105,49 @@
         const db = getFirestore(app);
 
         const inputEl = document.getElementById("questionInput");
+        const imageEl = document.getElementById("imageInput");
+        const previewEl = document.getElementById("preview");
         const btnEl = document.getElementById("sendBtn");
         const messageEl = document.getElementById("message");
 
+        let compressedDataUrl = "";
+
+        async function compressImage(file, maxWidth = 800, quality = 0.72) {
+            const bitmap = await createImageBitmap(file);
+            const scale = Math.min(1, maxWidth / bitmap.width);
+            const width = Math.max(1, Math.round(bitmap.width * scale));
+            const height = Math.max(1, Math.round(bitmap.height * scale));
+
+            const canvas = document.createElement("canvas");
+            canvas.width = width;
+            canvas.height = height;
+            const ctx = canvas.getContext("2d");
+            ctx.drawImage(bitmap, 0, 0, width, height);
+            return canvas.toDataURL("image/jpeg", quality);
+        }
+
+        imageEl.addEventListener("change", async () => {
+            const file = imageEl.files?.[0];
+            if (!file) {
+                compressedDataUrl = "";
+                previewEl.style.display = "none";
+                previewEl.removeAttribute("src");
+                return;
+            }
+            try {
+                compressedDataUrl = await compressImage(file);
+                previewEl.src = compressedDataUrl;
+                previewEl.style.display = "block";
+            } catch {
+                messageEl.textContent = "画像の読み込みに失敗しました。";
+                messageEl.style.color = "#ef4444";
+            }
+        });
+
         btnEl.addEventListener("click", async () => {
             const text = inputEl.value.trim();
-            if (!text) {
-                messageEl.textContent = "文字を入力してください！";
+            if (!text && !compressedDataUrl) {
+                messageEl.textContent = "文字か画像を入力してください！";
                 messageEl.style.color = "#ef4444";
                 return;
             }
@@ -106,9 +159,14 @@
             try {
                 await addDoc(collection(db, "questions"), {
                     content: text,
+                    imageData: compressedDataUrl || null,
                     createdAt: serverTimestamp()
                 });
                 inputEl.value = "";
+                imageEl.value = "";
+                compressedDataUrl = "";
+                previewEl.style.display = "none";
+                previewEl.removeAttribute("src");
                 messageEl.textContent = "送信しました！";
                 messageEl.style.color = "#16a34a";
             } catch (err) {
